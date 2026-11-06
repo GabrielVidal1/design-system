@@ -273,6 +273,7 @@ export type { SelectOption, SelectProps } from './components/select';
 export {
   RichInput,
   useSavedDrafts,
+  localDraftStore,
   findAutoTagMatches,
   ToolbarMenuRowFace,
   ToolbarMenuRowButton,
@@ -290,6 +291,7 @@ export type {
   RichTag,
   MasterSwitchConfig,
   RichDraft,
+  RichDraftStore,
   RichSendPayload,
   RichHeldSend,
   RichSendButtonProps,

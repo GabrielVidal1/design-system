@@ -18,6 +18,17 @@ last release → grouped bullets under Unreleased), then curate the prose.
 > Confirm without leaving the page — and a hold that knows what it landed on.
 
 ### Added
+- **`RichInput` `draftStore` / `draftKey`** (0.47.0) — keep the composer's
+  drafts somewhere other than `localStorage`: a `RichDraftStore`
+  (`get` / `set` / `remove` + an optional `subscribe`) holds the live draft
+  (`draft:<key>`) and the saved-drafts shelf (`drafts:<key>`), so a
+  server-synced store makes a draft started on the phone continue at the desk.
+  A change made elsewhere is taken in while the composer isn't focused (or on
+  its next blur) and never under the typing — a write still owed wins.
+  `draftKey` namespaces the drafts apart from the history (`cacheKey`). The
+  live draft now also keeps its uploaded attachments (never a browser `File`
+  or an object URL). `localDraftStore()` is the default store; an emptied
+  shelf removes its record instead of storing `[]`.
 - **`CurveEditor`** (Editor) — edit an animation's timing curve on a graph:
   keyframes on a time × progress plot joined by cubic-bézier segments whose
   handles you drag, the model of CSS `@keyframes` and the Web Animations API,
