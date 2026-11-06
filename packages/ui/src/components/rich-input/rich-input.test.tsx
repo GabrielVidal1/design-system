@@ -136,7 +136,7 @@ describe('RichInput drafts', () => {
     await user.click(screen.getByRole('button', { name: 'Drafts (1)' }));
     await user.click(screen.getByRole('button', { name: 'Delete draft' }));
 
-    expect(window.localStorage.getItem(draftsKey('t4'))).toBe('[]');
+    expect(window.localStorage.getItem(draftsKey('t4'))).toBeNull(); // an emptied shelf leaves no record
     expect(screen.getByRole('textbox')).toHaveValue('');
   });
 });

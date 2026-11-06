@@ -45,6 +45,7 @@ import type {
   MasterSwitchConfig,
   RichTag,
   RichDraft,
+  RichDraftStore,
   RichFile,
   RichHeldSend,
   RichInputHandle,
@@ -146,6 +147,19 @@ export interface RichInputProps {
   /** Persist the draft under this key (localStorage). Also namespaces history. */
   cacheKey?: string;
   cacheLocation?: 'local' | 'session';
+  /**
+   * Namespace the live draft and the saved-drafts shelf under this key instead
+   * of {@link cacheKey} (which then keeps only the history) — e.g. one draft
+   * per workspace while the history stays shared.
+   */
+  draftKey?: string;
+  /**
+   * Where the live draft and the saved-drafts shelf are kept — default
+   * `localStorage` ({@link localDraftStore}). Pass a server-synced store to
+   * follow the user across devices: a change made elsewhere is taken in while
+   * the composer isn't focused (or on its next blur), never under the typing.
+   */
+  draftStore?: RichDraftStore;
 
   /** Upload handler. Omit to keep files client-side (object URLs). */
   uploadFiles?: (files: File[]) => Promise<RichFile[]>;
@@ -254,7 +268,8 @@ export interface RichInputProps {
   /**
    * Enable the saved-drafts shelf: long-pressing (or right-clicking) the send
    * button offers **Save as draft** — the text, selected tags, attachments and
-   * `draftExtra` payload are stored (localStorage, namespaced by `cacheKey`)
+   * `draftExtra` payload are stored (in {@link draftStore}, namespaced by
+   * `draftKey` / `cacheKey`)
    * and the composer clears. While drafts exist, a drafts button appears next
    * to the send button opening a fuzzy-search dropdown; picking one restores
    * it (swapping: anything currently typed is saved as a draft first, so
@@ -347,6 +362,8 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
     submitKey = 'enter',
     cacheKey,
     cacheLocation = 'local',
+    draftKey: draftKeyProp,
+    draftStore,
     uploadFiles,
     accept,
     maxFiles,
@@ -390,13 +407,20 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
   // payload — sees only the de-duplicated tags.
   const tags = useMemo(() => uniqueTagsById(tagsProp), [tagsProp]);
 
-  const draft = useDraft(cacheKey, cacheLocation);
+  // Taken in from elsewhere only while nobody types here (see canReplace).
+  const replaceOk = useRef(true);
+  const draftKey = draftKeyProp ?? cacheKey;
+  const draft = useDraft(draftKey, {
+    where: cacheLocation,
+    store: draftStore,
+    canReplace: () => replaceOk.current,
+  });
   const { text: value, setText: setValueRaw } = draft;
   const [seeded, setSeeded] = useState(false);
   const sel = useTags(tags);
   const files = useFileUpload({ upload: uploadFiles, accept, maxFiles, filter: fileFilter });
   const hist = useInputHistory(historyEnabled ? (cacheKey ?? 'default') : null);
-  const savedDrafts = useSavedDrafts(cacheKey);
+  const savedDrafts = useSavedDrafts(draftKey, draftStore);
 
   const filesEnabled = uploadFiles !== undefined || accept !== undefined || maxFiles !== undefined;
 
@@ -498,6 +522,44 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
     draft.setMeta({ tags: ids, ...(masterSwitch ? { masterOn } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey, masterOn]);
+
+  /* ── the draft's attachments, and drafts loaded from the store ──────────
+   * Uploaded files persist with the live draft (draft.setFiles keeps only the
+   * ones a JSON round-trip doesn't kill). A load — the mount, a key change, a
+   * change made on another tab/device taken in — puts its files back and, past
+   * the mount (whose tags `pendingTags` already carries), its tag selection
+   * and master switch. */
+  const appliedLoad = useRef<number | null>(null);
+  useEffect(() => {
+    if (appliedLoad.current === draft.loadId) return;
+    const first = appliedLoad.current === null;
+    appliedLoad.current = draft.loadId;
+    if (first) {
+      if (draft.files.length) files.setFiles(draft.files);
+      return;
+    }
+    files.setFiles(draft.files);
+    const m = draft.meta;
+    if (m) {
+      tagsDirty.current = true;
+      pendingTags.current = [...m.tags];
+      sel.replace(m.tags);
+      if (masterSwitch && m.masterOn != null) setMasterOn(m.masterOn);
+    }
+    hist.resetCursor();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.loadId]);
+
+  const seenFiles = useRef(files.files);
+  useEffect(() => {
+    if (seenFiles.current === files.files) return;
+    seenFiles.current = files.files;
+    draft.setFiles(files.files);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files.files]);
+
+  // Nobody is typing here: not focused, nothing sending or held.
+  replaceOk.current = !focused && !sending && pending == null && heldProp == null;
 
   // Reverse search (Ctrl+R).
   const [rsearch, setRsearch] = useState<{ query: string; match: string | null } | null>(null);
@@ -981,7 +1043,11 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
         onBlur={(e) => {
           // Focus-within: ignore blurs that land elsewhere inside the composer
           // (textarea → chip → toolbar), only a real exit collapses the rows.
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setFocused(false);
+            // A change made elsewhere while this one was being typed in.
+            draft.refresh();
+          }
         }}
         className={cn(
           'relative rounded-2xl border border-input bg-card p-2 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40',

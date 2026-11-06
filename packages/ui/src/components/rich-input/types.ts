@@ -119,6 +119,27 @@ export interface RichDraft {
   savedAt: number;
 }
 
+/**
+ * Where a composer keeps its drafts: the live draft under `draft:<draftKey>`
+ * (`{text, tags?, masterOn?, files?}`) and the saved-drafts shelf under
+ * `drafts:<draftKey>` (a {@link RichDraft} array). Values are JSON strings the
+ * store holds as-is. The default is `localStorage` ({@link localDraftStore});
+ * pass your own to keep drafts on a server and follow the user across devices.
+ *
+ * `get` must answer synchronously — keep a local cache and fill it from the
+ * server in the background, then call the `subscribe` listeners with each key
+ * that changed from elsewhere. The composer takes a changed live draft only
+ * while it isn't being typed in (not focused, nothing waiting to be written);
+ * otherwise it picks it up on blur — and its own next write wins.
+ */
+export interface RichDraftStore {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+  remove(key: string): void;
+  /** Called with a key whenever its value changed outside this composer. */
+  subscribe?(listener: (key: string) => void): () => void;
+}
+
 /** What `onSubmit` receives (and what an un-send restores). */
 export interface RichSendPayload {
   /** Raw textarea text. */
