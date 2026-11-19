@@ -249,4 +249,15 @@ export interface RichInputHandle {
    * back (or `null` if nothing is pending / it already fired).
    */
   cancelSend: () => RichSendPayload | null;
+  /**
+   * Flip one toggle tag on or off, exactly as a click on its chip would (the
+   * selection is marked dirty and persists with the draft) — for a keyboard
+   * shortcut or any control living outside the composer. Unknown ids no-op.
+   */
+  toggleTag: (id: string) => void;
+  /**
+   * Flip the chip row's master switch, as a click on it would. No-op unless
+   * {@link RichInputProps.masterSwitch} is set.
+   */
+  toggleMasterSwitch: () => void;
 }

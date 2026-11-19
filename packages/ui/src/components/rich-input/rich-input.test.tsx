@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RichInput } from './rich-input';
 import { ToolbarMenuRowButton } from './toolbar-menu-row';
 import { unsendProgress, UNSEND_FINISH_AT, UNSEND_PLATEAU, UNSEND_PLATEAU_AT } from './parts';
-import type { RichTag, RichSendButtonProps, RichSendPayload } from './types';
+import type { RichInputHandle, RichTag, RichSendButtonProps, RichSendPayload } from './types';
 
 // @tanstack/react-virtual (behind the drafts dropdown's FuzzyList) measures the
 // scroll container via offsetHeight and renders nothing when it reads 0 — which
@@ -470,6 +470,23 @@ describe('RichInput tag semantics', () => {
 
     await user.click(screen.getByText('send-now'));
     expect(payload!.tags.map((t) => t.id)).toEqual(['proj-a']);
+  });
+
+  it('the handle toggles a chip and the master switch, as clicks would', async () => {
+    const ref = createRef<RichInputHandle>();
+    render(<RichInput ref={ref} cacheKey="tg-handle" tags={TAGS} masterSwitch={{ label: 'Guidelines' }} />);
+
+    act(() => ref.current!.toggleTag('careful'));
+    expect(screen.getByRole('button', { name: 'Careful' })).toHaveAttribute('aria-pressed', 'true');
+    act(() => ref.current!.toggleTag('careful'));
+    expect(screen.getByRole('button', { name: 'Careful' })).toHaveAttribute('aria-pressed', 'false');
+    // An id the composer doesn't hold is ignored.
+    act(() => ref.current!.toggleTag('nope'));
+
+    act(() => ref.current!.toggleMasterSwitch());
+    expect(screen.getByRole('button', { name: 'Guidelines off' })).toBeInTheDocument();
+    act(() => ref.current!.toggleMasterSwitch());
+    expect(screen.getByRole('button', { name: 'Guidelines on' })).toBeInTheDocument();
   });
 
   it('keeps a muted chip selected — flipping the switch back restores it', async () => {

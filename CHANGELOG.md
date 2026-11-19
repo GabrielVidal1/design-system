@@ -18,6 +18,11 @@ last release → grouped bullets under Unreleased), then curate the prose.
 > Confirm without leaving the page — and a hold that knows what it landed on.
 
 ### Added
+- **`RichInputHandle.toggleTag` / `toggleMasterSwitch`** (0.48.0) — flip a
+  toggle chip, or the chip row's master switch, from outside the composer
+  exactly as a click would (the selection persists with the draft): what a
+  keyboard shortcut needs. An id the composer doesn't hold is ignored, and the
+  master switch only moves when `masterSwitch` is set.
 - **`RichInput` `draftStore` / `draftKey`** (0.47.0) — keep the composer's
   drafts somewhere other than `localStorage`: a `RichDraftStore`
   (`get` / `set` / `remove` + an optional `subscribe`) holds the live draft
