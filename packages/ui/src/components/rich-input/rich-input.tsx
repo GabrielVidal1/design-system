@@ -923,8 +923,16 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
       setFiles: (f) => files.setFiles(f),
       submit,
       cancelSend,
+      toggleTag: (id: string) => {
+        if (sel.toggles.some((t) => t.id === id)) toggleTag(id);
+      },
+      toggleMasterSwitch: () => {
+        if (!masterSwitch) return;
+        touchTags();
+        setMasterOn((v) => !v);
+      },
     }),
-    [resetInput, value, setValue, files, submit, cancelSend],
+    [resetInput, value, setValue, files, submit, cancelSend, sel.toggles, toggleTag, masterSwitch, touchTags],
   );
 
   /* ── history navigation ──────────────────────────────────────────────── */
