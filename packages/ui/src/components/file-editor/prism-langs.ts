@@ -1,12 +1,22 @@
 /**
- * Grammars prism-react-renderer doesn't vendor but the lab needs — grafted
- * from prismjs proper. Import order matters: prism-global first (sets the
- * global the components attach to). This module is listed in the package's
- * `sideEffects`, so consumers' bundlers keep these imports.
+ * The Prism instance the file editor highlights with: prism-react-renderer's
+ * own, plus the grammars it doesn't vendor (bash, diff, makefile — see
+ * `prism-grammars.ts`).
+ *
+ * Everything here is an explicit import + call, never a bare side-effect
+ * import reading a global: ES module order then guarantees the grammars are
+ * registered after prism-react-renderer has evaluated and before any
+ * component renders, however a consumer's bundler splits the chunks.
  */
-import './prism-global';
-import 'prismjs/components/prism-bash';
-import 'prismjs/components/prism-diff';
-import 'prismjs/components/prism-makefile';
+import { Prism } from 'prism-react-renderer';
 
-export {};
+import { registerExtraGrammars } from './prism-grammars';
+
+let registered = false;
+
+/** Register the extra grammars once; cheap to call from every render path. */
+export function ensurePrismGrammars(): void {
+  if (registered) return;
+  registerExtraGrammars(Prism);
+  registered = true;
+}

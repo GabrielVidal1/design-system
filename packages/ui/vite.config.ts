@@ -33,7 +33,6 @@ export default defineConfig({
         '@tanstack/react-virtual',
         'react-resizable-panels',
         'prism-react-renderer',
-        /^prismjs/,
         'react-markdown',
         'remark-gfm',
       ],

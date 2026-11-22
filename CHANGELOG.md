@@ -274,6 +274,15 @@ last release → grouped bullets under Unreleased), then curate the prose.
   so deriving `tags` from it can't loop.
 
 ### Fixed
+- `FileEditor` / `CodeArea` / `Markdown` — **bash, diff and makefile
+  highlighting no longer depends on chunk order** (0.49.1). The three grammars
+  came from bare `prismjs/components/*` side-effect imports that read a global
+  `Prism` as they evaluated, so a consumer bundler that split prismjs into its
+  own chunk ran them first → `Prism is not defined` → a blank app (the
+  ai-agent's `vendor-prism` chunk did). They are vendored now as functions
+  that take prism-react-renderer's Prism instance and are registered through
+  an explicit import + call: no global, no `sideEffects` entry, and `prismjs`
+  is no longer a dependency.
 - `RichInput` — **a misspelled word no longer takes the keyboard away on a
   phone.** Chrome on Android opens its "Add to dictionary / Delete" menu, and
   drops the keyboard, on any tap that puts the caret within a character of a

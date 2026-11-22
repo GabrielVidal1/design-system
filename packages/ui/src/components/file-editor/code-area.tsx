@@ -3,7 +3,9 @@ import { Highlight } from 'prism-react-renderer';
 
 import { cn } from '../../lib/utils';
 import { codeTheme } from './prism-theme';
-import './prism-langs';
+import { ensurePrismGrammars } from './prism-langs';
+
+ensurePrismGrammars();
 
 /**
  * Both layers (the highlighted <pre> behind and the transparent <textarea> on

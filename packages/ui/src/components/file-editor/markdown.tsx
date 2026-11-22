@@ -5,6 +5,7 @@ import { Highlight } from 'prism-react-renderer';
 
 import { cn } from '../../lib/utils';
 import { codeTheme } from './prism-theme';
+import { ensurePrismGrammars } from './prism-langs';
 
 export interface MarkdownProps {
   source: string;
@@ -37,6 +38,7 @@ function splitFrontmatter(src: string): { fm: [string, string][] | null; body: s
 }
 
 function CodeBlock({ language, code }: { language: string; code: string }) {
+  ensurePrismGrammars();
   return (
     <Highlight code={code.replace(/\n$/, '')} language={language} theme={codeTheme}>
       {({ tokens, getLineProps, getTokenProps }) => (

@@ -126,10 +126,32 @@ describe('FileEditor', () => {
     expect(onTool).toHaveBeenCalled();
   });
 
-  it('tokenizes bash via the grafted prismjs grammar', () => {
+  it('tokenizes bash via the vendored grammar', () => {
     const { container } = render(<FileEditor path="run.sh" defaultValue={'# comment\necho "hi"'} />);
     expect(container.querySelector('.token.comment')).toBeTruthy();
     expect(container.querySelector('.token.string')).toBeTruthy();
+  });
+
+  it('tokenizes a diff via the vendored grammar', () => {
+    const { container } = render(
+      <FileEditor path="fix.diff" defaultValue={'@@ -1 +1 @@\n-old\n+new'} />,
+    );
+    expect(container.querySelector('.token.coord')).toBeTruthy();
+    expect(container.querySelector('.token.deleted')).toBeTruthy();
+    expect(container.querySelector('.token.inserted')).toBeTruthy();
+  });
+
+  it('tokenizes a Makefile via the vendored grammar', () => {
+    const { container } = render(
+      <FileEditor path="Makefile" defaultValue={'# build\nall: dep\n\t$(CC) -o out'} />,
+    );
+    expect(container.querySelector('.token.comment')).toBeTruthy();
+    expect(container.querySelector('.token.target')).toBeTruthy();
+    expect(container.querySelector('.token.variable')).toBeTruthy();
+  });
+
+  it('needs no global Prism', () => {
+    expect((globalThis as Record<string, unknown>).Prism).toBeUndefined();
   });
 
   it('respects readOnly', async () => {
