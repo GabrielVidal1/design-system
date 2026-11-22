@@ -18,6 +18,10 @@ last release → grouped bullets under Unreleased), then curate the prose.
 > Confirm without leaving the page — and a hold that knows what it landed on.
 
 ### Added
+- **`RichTag.title`** (0.49.0) — a chip's hover tooltip (its native `title`):
+  what a pill wants to say without widening its label, e.g. the ai-agent
+  composer's conversation pill (where the conversation ran, when, and its
+  last answer). None by default, so nothing changes for existing chips.
 - **`RichInputHandle.toggleTag` / `toggleMasterSwitch`** (0.48.0) — flip a
   toggle chip, or the chip row's master switch, from outside the composer
   exactly as a click would (the selection persists with the draft): what a

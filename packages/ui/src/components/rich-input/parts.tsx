@@ -99,6 +99,7 @@ function TagChip({
       tabIndex={leaving ? -1 : undefined}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => !leaving && onToggle(tag.id)}
+      title={tag.title}
       style={depth > 0 ? { marginLeft: depth * 10 } : undefined}
       className={cn(
         'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors',

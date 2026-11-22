@@ -60,6 +60,11 @@ export interface RichTag {
   /** One-line blurb shown in the mention menu. */
   description?: string;
   /**
+   * What hovering the chip says (its native tooltip) — e.g. a conversation
+   * pill's machine, age and last answer. None by default.
+   */
+  title?: string;
+  /**
    * Words and phrases that make {@link RichInputProps.autoTag} suggest this tag
    * when they turn up in the typed text — `['nanobanana', 'generate an image']`.
    * Matching is case-insensitive and whole-word; a multi-word trigger tolerates
