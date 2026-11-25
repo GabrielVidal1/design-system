@@ -5,4 +5,5 @@ export type {
   ResizableDrawerConfig,
   DrawerSide,
   MobileMode,
+  ReopenButtonConfig,
 } from './resizable-layout';

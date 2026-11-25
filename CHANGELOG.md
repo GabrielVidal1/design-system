@@ -18,6 +18,17 @@ last release → grouped bullets under Unreleased), then curate the prose.
 > Confirm without leaving the page — and a hold that knows what it landed on.
 
 ### Added
+- **`ResizableLayout` reopen button + slide** (0.50.0) — a side given
+  `reopenButton` (left/right) leaves a round button floating in the center's
+  top corner while it is closed, on desktop and mobile, so a collapsed drawer
+  always has a visible way back; it comes in from the screen edge once the
+  drawer has slid out and replaces that side's chevron on the handle
+  (`{ icon, title, className }` to restyle it). On desktop an open/close now
+  **slides** the drawer out of (or into) the screen at its own width while the
+  center widens with it, instead of snapping — a drag never animates, and
+  `prefers-reduced-motion` turns it off. `animate={false}` follows an app's
+  own motion switch, `slideDuration` (280 ms) sets the pace; the mobile
+  overlay slides at the same pace and curve.
 - **`RichTag.title`** (0.49.0) — a chip's hover tooltip (its native `title`):
   what a pill wants to say without widening its label, e.g. the ai-agent
   composer's conversation pill (where the conversation ran, when, and its
