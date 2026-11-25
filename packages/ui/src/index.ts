@@ -340,6 +340,7 @@ export type {
   ResizableDrawerConfig,
   DrawerSide,
   MobileMode,
+  ReopenButtonConfig,
 } from './components/resizable-layout';
 export { ColorPicker } from './components/color-picker';
 export type { ColorPickerProps } from './components/color-picker';

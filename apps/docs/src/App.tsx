@@ -1178,8 +1178,9 @@ const ref = useRef<ResizableLayoutHandle>(null)
 <ResizableLayout
   ref={ref}
   autoSaveId="app:shell"
-  // nav: a sheet you open, use, and dismiss
-  left={{ content: <Nav />, defaultSize: 20, mobileMode: 'drawer', mobileWidth: '85%' }}
+  // nav: a sheet you open, use, and dismiss — closed, it leaves a
+  // round button floating top-left (desktop + mobile) to come back
+  left={{ content: <Nav />, defaultSize: 20, mobileMode: 'drawer', mobileWidth: '85%', reopenButton: true }}
   right={{ content: <Info />, defaultSize: 24, mobileMode: 'drawer', mobileWidth: '85%' }}
   // composer: must stay reachable — never hide it behind a backdrop
   bottom={{ content: <Composer />, defaultSize: 30, mobileMode: 'panel', mobileHeight: 'auto' }}
@@ -1189,7 +1190,11 @@ const ref = useRef<ResizableLayoutHandle>(null)
   <Thread />
 </ResizableLayout>
 
-ref.current?.toggle('bottom')`,
+ref.current?.toggle('bottom')
+
+// Desktop drawers slide out of the screen on close (the center widens
+// with them) and back in on open; a drag never animates. animate={false}
+// follows an app's own motion switch; slideDuration tunes the pace.`,
   },
   {
     id: 'button',
@@ -5325,7 +5330,14 @@ function ResizableLayoutDemo() {
       <div className="h-80 overflow-hidden rounded-lg border border-border">
         <ResizableLayout
           ref={layoutRef}
-          left={{ content: swatch('Nav'), defaultSize: 26, minSize: 18, maxSize: 40, mobileWidth: '70%' }}
+          left={{
+            content: swatch('Nav'),
+            defaultSize: 26,
+            minSize: 18,
+            maxSize: 40,
+            mobileWidth: '70%',
+            reopenButton: { title: 'Open nav' },
+          }}
           right={{ content: swatch('Info'), defaultSize: 26, minSize: 18, maxSize: 40, mobileWidth: '70%' }}
           bottom={{
             content: swatch('Composer'),
@@ -5350,9 +5362,10 @@ function ResizableLayoutDemo() {
         </ResizableLayout>
       </div>
       <p className="mono text-[11px] text-muted-foreground">
-        desktop: drag a handle to resize · click a handle's chevron or the buttons above to collapse — mobile: each side
-        is either a <b>panel</b> (splits the screen, center stays usable) or a <b>drawer</b> (slides over the center
-        with a backdrop and takes focus). Flip the bottom side between the two above.
+        desktop: drag a handle to resize · click a handle's chevron or the buttons above to collapse — a drawer slides
+        out of the screen and back · closed, the left one leaves a round <b>reopen button</b> top-left (mobile too) —
+        mobile: each side is either a <b>panel</b> (splits the screen, center stays usable) or a <b>drawer</b> (slides
+        over the center with a backdrop and takes focus). Flip the bottom side between the two above.
       </p>
     </div>
   );

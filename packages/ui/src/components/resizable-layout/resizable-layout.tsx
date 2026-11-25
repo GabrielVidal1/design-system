@@ -10,7 +10,14 @@ import {
   type ReactNode,
   type TouchEvent,
 } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  PanelLeftOpen,
+  PanelRightOpen,
+} from 'lucide-react';
 import {
   Panel,
   PanelGroup,
@@ -94,6 +101,28 @@ export interface ResizableDrawerConfig {
   swipeToClose?: boolean;
   /** `'drawer'` mode only: off-screen edge zone that opens it on an inward swipe. Default false. */
   edgeSwipeToOpen?: boolean;
+  /**
+   * `left`/`right` only: a floating round button the side leaves in the
+   * center's top corner (its own side) while it is closed — on desktop and
+   * mobile alike — so a closed drawer always has a visible way back. It
+   * enters from the screen edge once the drawer has slid out, and gets out of
+   * the way as it slides back in. `true` gives the default panel icon; an
+   * object sets the `icon`, the `title` (tooltip + accessible name) and extra
+   * `className` (position, size). A side with a reopen button loses its
+   * chevron on the resize handle: put its close control in its own header.
+   * @default false
+   */
+  reopenButton?: boolean | ReopenButtonConfig;
+}
+
+/** The look of a side's {@link ResizableDrawerConfig.reopenButton}. */
+export interface ReopenButtonConfig {
+  /** The button's icon. @default a "panel open" icon pointing at the side */
+  icon?: ReactNode;
+  /** Tooltip and accessible name. @default 'Open panel' */
+  title?: string;
+  /** Extra classes on the button — e.g. `top-1.5 left-1.5` to line it up with a header. */
+  className?: string;
 }
 
 export interface ResizableLayoutHandle {
@@ -126,6 +155,39 @@ export interface ResizableLayoutProps {
   showCollapseButtons?: boolean;
   /** Breakpoint (px) at/above which the desktop resizable layout is used. Default 768. */
   desktopBreakpoint?: number;
+  /**
+   * Desktop: a drawer that opens or closes slides out of (or into) the screen
+   * — it keeps its width and moves past the edge while the center widens with
+   * it — instead of snapping. Dragging a handle never animates. Off under
+   * `prefers-reduced-motion`; pass `false` to follow an app's own motion
+   * switch. (Mobile overlays always slide.) @default true
+   */
+  animate?: boolean;
+  /** Length of the open/close slide, ms. @default 280 */
+  slideDuration?: number;
+}
+
+/** The drawers' slide: an even ease in and out, so the whole move reads. */
+const SLIDE_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
+const DEFAULT_SLIDE_MS = 280;
+
+/** True while the OS asks for reduced motion; re-renders when it changes. */
+function useReducedMotion(): boolean {
+  const query = '(prefers-reduced-motion: reduce)';
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(query).matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(query);
+    const on = () => setReduced(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return reduced;
 }
 
 /** True at or above `min` px wide; re-renders on viewport crossing. */
@@ -183,7 +245,14 @@ function sizeStyle(side: DrawerSide, config: ResizableDrawerConfig): CSSProperti
  * - **Desktop** (≥ `desktopBreakpoint`): the drawers are real shadcn-style
  *   resizable panels (react-resizable-panels). Each can be dragged between
  *   `minSize`/`maxSize`, collapsed completely (to zero) via the handle button
- *   or the imperative ref, and its size is persisted with `autoSaveId`.
+ *   or the imperative ref, and its size is persisted with `autoSaveId`. An
+ *   open/close slides the drawer out of (or into) the screen at its own width
+ *   while the center widens with it (`animate`, `slideDuration`); a drag never
+ *   animates.
+ * - **Reopen button** (`reopenButton`, left/right): a closed side leaves a
+ *   round button floating in the center's top corner, on desktop and mobile,
+ *   so there's always a visible way back. It replaces that side's chevron on
+ *   the handle.
  * - **Mobile**: each side picks its own behaviour via `mobileMode`:
  *   - `'drawer'` (default) — a fixed, swipeable overlay with a backdrop, like a
  *     native slide-in sheet. It takes focus: the center is dimmed and inert.
@@ -229,10 +298,14 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
       autoSaveId,
       showCollapseButtons = true,
       desktopBreakpoint = 768,
+      animate = true,
+      slideDuration = DEFAULT_SLIDE_MS,
     },
     ref,
   ) {
     const isDesktop = useMinWidth(desktopBreakpoint);
+    const reducedMotion = useReducedMotion();
+    const motion = animate && !reducedMotion;
     const leftPanel = useRef<ImperativePanelHandle>(null);
     const rightPanel = useRef<ImperativePanelHandle>(null);
     const topPanel = useRef<ImperativePanelHandle>(null);
@@ -272,12 +345,98 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
       [onLeftOpenChange, onRightOpenChange, onTopOpenChange, onBottomOpenChange],
     );
 
+    // ---- Desktop slide -------------------------------------------------------
+    // react-resizable-panels sizes each panel with an inline `flex-grow`; a
+    // transition on it moves the panels. A sliding side's content is pinned at
+    // its open width against the outer edge for the length of the slide, so it
+    // moves out past the screen edge instead of being squeezed.
+    /** Armed one frame after the desktop group mounts: a restored layout never animates. */
+    const [armed, setArmed] = useState(false);
+    useEffect(() => {
+      if (!isDesktop || typeof requestAnimationFrame === 'undefined') return;
+      let second = 0;
+      const first = requestAnimationFrame(() => {
+        second = requestAnimationFrame(() => setArmed(true));
+      });
+      return () => {
+        cancelAnimationFrame(first);
+        cancelAnimationFrame(second);
+        setArmed(false);
+      };
+    }, [isDesktop]);
+    /** A handle is being dragged: sizes follow the pointer, never a transition. */
+    const [dragging, setDragging] = useState(false);
+    const draggingRef = useRef(false);
+    const onDragging = useCallback((d: boolean) => {
+      draggingRef.current = d;
+      setDragging(d);
+    }, []);
+    /** The open size (px, along its axis) each sliding side's content is pinned at. */
+    const [sliding, setSliding] = useState<Partial<Record<DrawerSide, number>>>({});
+    const slidingRef = useRef(sliding);
+    slidingRef.current = sliding;
+    const slideTimers = useRef<Partial<Record<DrawerSide, ReturnType<typeof setTimeout>>>>({});
+    useEffect(() => {
+      const timers = slideTimers.current;
+      return () => Object.values(timers).forEach((t) => t && clearTimeout(t));
+    }, []);
+    /** Each side's last open size, px — what a slide pins its content at. */
+    const openPx = useRef<Partial<Record<DrawerSide, number>>>({});
+    const openRef = useRef(openBySide);
+    openRef.current = openBySide;
+    const frameObserver = useRef<ResizeObserver | null>(null);
+    const frameSide = useRef(new Map<Element, DrawerSide>());
+    const observeFrame = useCallback((side: DrawerSide, el: HTMLDivElement | null) => {
+      if (typeof ResizeObserver === 'undefined') return;
+      if (!frameObserver.current) {
+        frameObserver.current = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            const s = frameSide.current.get(entry.target);
+            if (!s || !openRef.current[s] || slidingRef.current[s] !== undefined) continue;
+            const r = entry.contentRect;
+            const px = isHorizontal(s) ? r.width : r.height;
+            if (px > 1) openPx.current[s] = px;
+          }
+        });
+      }
+      for (const [node, s] of frameSide.current) {
+        if (s === side && node !== el) {
+          frameObserver.current.unobserve(node);
+          frameSide.current.delete(node);
+        }
+      }
+      if (el && !frameSide.current.has(el)) {
+        frameSide.current.set(el, side);
+        frameObserver.current.observe(el);
+      }
+    }, []);
+    useEffect(() => () => frameObserver.current?.disconnect(), []);
+    const slideOn = isDesktop && motion && armed;
+    const prevOpen = useRef<Partial<Record<DrawerSide, boolean>>>({});
+
     // Keep each collapsible panel in sync with its controlled `open` prop.
     useEffect(() => {
       (['left', 'right', 'top', 'bottom'] as const).forEach((side) => {
         const p = panelBySide[side].current;
         const config = configBySide[side];
+        const was = prevOpen.current[side];
+        prevOpen.current[side] = openBySide[side];
         if (!isDesktop || !p || !config) return;
+        // An open/close (not a drag, not the first sync) slides: pin the
+        // content at its open size until the panels have moved.
+        if (slideOn && was !== undefined && was !== openBySide[side] && !draggingRef.current) {
+          const axis = isHorizontal(side) ? rootBox.width : rootBox.height;
+          const px =
+            openPx.current[side] ?? ((config.defaultSize ?? DEFAULT_SIZE[side]) / 100) * axis;
+          if (px > 1 && !config.collapsedSize) {
+            setSliding((s) => ({ ...s, [side]: px }));
+            const timer = slideTimers.current[side];
+            if (timer) clearTimeout(timer);
+            slideTimers.current[side] = setTimeout(() => {
+              setSliding(({ [side]: _done, ...rest }) => rest);
+            }, slideDuration + 60);
+          }
+        }
         if (openBySide[side]) {
           // `expand()` restores the size the panel had before it collapsed — but
           // a panel that mounted collapsed has no such size and would open at
@@ -336,6 +495,62 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
       [isDesktop, leftOpen, rightOpen, topOpen, bottomOpen, onChange],
     );
 
+    /** One stable ref callback per side, so a re-render doesn't re-observe its frame. */
+    const frameRefs = useRef<Record<DrawerSide, (el: HTMLDivElement | null) => void> | null>(null);
+    if (!frameRefs.current) {
+      frameRefs.current = {
+        left: (el) => observeFrame('left', el),
+        right: (el) => observeFrame('right', el),
+        top: (el) => observeFrame('top', el),
+        bottom: (el) => observeFrame('bottom', el),
+      };
+    }
+
+    /** Every desktop panel's size moves on an open/close — not while a handle drags. */
+    const panelStyle: CSSProperties | undefined =
+      slideOn && !dragging ? { transition: `flex-grow ${slideDuration}ms ${SLIDE_EASE}` } : undefined;
+
+    /**
+     * A desktop side's body: a frame filling the panel, the content inside it
+     * pinned at the side's open size against the outer edge while it slides.
+     */
+    const sideBody = (side: DrawerSide, config: ResizableDrawerConfig) => {
+      const px = sliding[side];
+      const horizontal = isHorizontal(side);
+      const size = px === undefined ? '100%' : `${px}px`;
+      return (
+        <div ref={frameRefs.current![side]} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div
+            className={cn(
+              'absolute flex min-h-0 min-w-0 flex-col',
+              horizontal ? 'inset-y-0' : 'inset-x-0',
+              PIN_EDGE[side],
+            )}
+            style={horizontal ? { width: size } : { height: size }}
+          >
+            {config.content}
+          </div>
+        </div>
+      );
+    };
+
+    /** The floating way back into each closed side that asked for one. */
+    const reopenButtons = (['left', 'right'] as const).map((side) => {
+      const config = configBySide[side];
+      if (!config?.reopenButton) return null;
+      return (
+        <ReopenButton
+          key={side}
+          side={side}
+          options={config.reopenButton}
+          open={openBySide[side]}
+          onOpen={() => onChange(side, true)}
+          motion={motion}
+          delay={slideDuration}
+        />
+      );
+    });
+
     // ---- Mobile: per-side overlay drawer or in-flow split panel -------------
     if (!isDesktop) {
       const mobileSide = (side: DrawerSide) => {
@@ -350,7 +565,7 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
         return (config.mobileMode ?? 'drawer') === 'panel' ? (
           <MobilePanel {...props} autoSaveId={autoSaveId} />
         ) : (
-          <MobileDrawer {...props} />
+          <MobileDrawer {...props} duration={slideDuration} />
         );
       };
 
@@ -361,6 +576,7 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
             {mobileSide('left')}
             <div className="relative grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-1 overflow-hidden">
               {children}
+              {reopenButtons}
             </div>
             {mobileSide('right')}
           </div>
@@ -388,13 +604,15 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
               maxSize={left.maxSize ?? 40}
               onCollapse={() => onChange('left', false)}
               onExpand={() => onChange('left', true)}
+              style={panelStyle}
               className={cn('flex min-h-0 flex-col overflow-hidden', left.className)}
             >
-              {left.content}
+              {sideBody('left', left)}
             </Panel>
             <ResizeHandle
               side="left"
-              showButton={showCollapseButtons}
+              showButton={showCollapseButtons && !left.reopenButton}
+              onDragging={onDragging}
               onToggle={() => onChange('left', !leftOpen)}
               open={leftOpen}
             />
@@ -404,16 +622,19 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
         <Panel
           order={2}
           minSize={30}
+          style={panelStyle}
           className="relative grid min-h-0 min-w-0 grid-cols-1 grid-rows-1 overflow-hidden"
         >
           {children}
+          {reopenButtons}
         </Panel>
 
         {right && (
           <>
             <ResizeHandle
               side="right"
-              showButton={showCollapseButtons}
+              showButton={showCollapseButtons && !right.reopenButton}
+              onDragging={onDragging}
               onToggle={() => onChange('right', !rightOpen)}
               open={rightOpen}
             />
@@ -427,9 +648,10 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
               maxSize={right.maxSize ?? 45}
               onCollapse={() => onChange('right', false)}
               onExpand={() => onChange('right', true)}
+              style={panelStyle}
               className={cn('flex min-h-0 flex-col overflow-hidden', right.className)}
             >
-              {right.content}
+              {sideBody('right', right)}
             </Panel>
           </>
         )}
@@ -464,20 +686,22 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
               maxSize={top.maxSize ?? 60}
               onCollapse={() => onChange('top', false)}
               onExpand={() => onChange('top', true)}
+              style={panelStyle}
               className={cn('flex min-h-0 flex-col overflow-hidden', top.className)}
             >
-              {top.content}
+              {sideBody('top', top)}
             </Panel>
             <ResizeHandle
               side="top"
-              showButton={showCollapseButtons}
+              showButton={showCollapseButtons && !top.reopenButton}
+              onDragging={onDragging}
               onToggle={() => onChange('top', !topOpen)}
               open={topOpen}
             />
           </>
         )}
 
-        <Panel order={2} minSize={20} className="relative min-h-0 w-full overflow-hidden">
+        <Panel order={2} minSize={20} style={panelStyle} className="relative min-h-0 w-full overflow-hidden">
           {horizontalGroup}
         </Panel>
 
@@ -485,7 +709,8 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
           <>
             <ResizeHandle
               side="bottom"
-              showButton={showCollapseButtons}
+              showButton={showCollapseButtons && !bottom.reopenButton}
+              onDragging={onDragging}
               onToggle={() => onChange('bottom', !bottomOpen)}
               open={bottomOpen}
             />
@@ -499,9 +724,10 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
               maxSize={bottom.maxSize ?? 60}
               onCollapse={() => onChange('bottom', false)}
               onExpand={() => onChange('bottom', true)}
+              style={panelStyle}
               className={cn('flex min-h-0 flex-col overflow-hidden', bottom.className)}
             >
-              {bottom.content}
+              {sideBody('bottom', bottom)}
             </Panel>
           </>
         )}
@@ -511,17 +737,85 @@ export const ResizableLayout = forwardRef<ResizableLayoutHandle, ResizableLayout
   },
 );
 
+/** Which edge a sliding side's content is pinned to: the screen edge it leaves by. */
+const PIN_EDGE: Record<DrawerSide, string> = {
+  left: 'right-0',
+  right: 'left-0',
+  top: 'bottom-0',
+  bottom: 'top-0',
+};
+
+/**
+ * The round button a closed side leaves floating in the center's top corner.
+ * It always stays mounted: shown, it comes in from the screen edge once the
+ * drawer has slid out (`delay`); hidden, it leaves by that edge right away,
+ * as the drawer comes back over it.
+ */
+function ReopenButton({
+  side,
+  options,
+  open,
+  onOpen,
+  motion,
+  delay,
+}: {
+  side: 'left' | 'right';
+  options: boolean | ReopenButtonConfig;
+  open: boolean;
+  onOpen: () => void;
+  motion: boolean;
+  delay: number;
+}) {
+  const opts = typeof options === 'object' ? options : {};
+  const Icon = side === 'left' ? PanelLeftOpen : PanelRightOpen;
+  const title = opts.title ?? 'Open panel';
+  const shown = !open;
+  const away = side === 'left' ? 'translateX(calc(-100% - 1rem))' : 'translateX(calc(100% + 1rem))';
+  const transition = !motion
+    ? 'none'
+    : shown
+      ? `transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1) ${delay}ms, opacity 200ms ease-out ${delay}ms`
+      : 'transform 160ms ease-in, opacity 120ms ease-in';
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={title}
+      aria-label={title}
+      aria-hidden={shown ? undefined : true}
+      tabIndex={shown ? undefined : -1}
+      data-reopen={side}
+      data-state={shown ? 'shown' : 'hidden'}
+      style={{
+        transform: shown ? 'none' : away,
+        opacity: shown ? 1 : 0,
+        pointerEvents: shown ? undefined : 'none',
+        transition,
+      }}
+      className={cn(
+        'absolute top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-md hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        side === 'left' ? 'left-2' : 'right-2',
+        opts.className,
+      )}
+    >
+      {opts.icon ?? <Icon className="h-4 w-4" />}
+    </button>
+  );
+}
+
 /** A draggable divider with an optional collapse/expand toggle button. */
 function ResizeHandle({
   side,
   showButton,
   onToggle,
   open,
+  onDragging,
 }: {
   side: DrawerSide;
   showButton: boolean;
   onToggle: () => void;
   open: boolean;
+  onDragging?: (dragging: boolean) => void;
 }) {
   // Which way the chevron points to "put the drawer away".
   const collapseIcons: Record<DrawerSide, typeof ChevronLeft> = {
@@ -541,6 +835,7 @@ function ResizeHandle({
 
   return (
     <PanelResizeHandle
+      onDragging={onDragging}
       className={cn(
         'group relative bg-border transition-colors hover:bg-primary/50 data-[resize-handle-state=drag]:bg-primary',
         horizontal ? 'w-px' : 'h-px',
@@ -719,11 +1014,13 @@ function MobileDrawer({
   config,
   open,
   onOpenChange,
+  duration = DEFAULT_SLIDE_MS,
 }: {
   side: DrawerSide;
   config: ResizableDrawerConfig;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  duration?: number;
 }) {
   const horizontal = isHorizontal(side);
   const touchPos = useRef<number | null>(null);
@@ -738,6 +1035,7 @@ function MobileDrawer({
       {/* backdrop */}
       <div
         onClick={() => onOpenChange(false)}
+        style={{ transitionDuration: `${duration}ms` }}
         className={cn(
           'fixed inset-0 z-30 bg-black/50 transition-opacity',
           open ? 'opacity-100' : 'pointer-events-none opacity-0',
@@ -772,7 +1070,7 @@ function MobileDrawer({
       )}
 
       <aside
-        style={sizeStyle(side, config)}
+        style={{ ...sizeStyle(side, config), transition: `transform ${duration}ms ${SLIDE_EASE}` }}
         onTouchStart={(e) => swipeClose && (touchPos.current = clientPos(e))}
         onTouchMove={(e) => {
           if (!swipeClose || touchPos.current === null) return;
@@ -789,7 +1087,7 @@ function MobileDrawer({
         }}
         onTouchEnd={() => (touchPos.current = null)}
         className={cn(
-          'fixed z-40 flex flex-col bg-card transition-transform duration-200',
+          'fixed z-40 flex flex-col bg-card',
           horizontal ? 'inset-y-0' : 'inset-x-0',
           side === 'left' && 'left-0 border-r border-border',
           side === 'right' && 'right-0 border-l border-border',
