@@ -335,7 +335,8 @@ function FilesDemo() {
       title="File upload"
       code={`<RichInput
   accept="image/*,.pdf"
-  maxFiles={4}
+  maxFiles={12}
+  filesShowMax={3} // default 5
   // fileDrop      — on by default
   // uploadFiles={uploadToServer}
   onSubmit={(p) => post(p.text, p.files)}
@@ -359,20 +360,25 @@ function FilesDemo() {
       <Lede>
         Attach many at once, images preview as thumbnails, each chip removes independently.{' '}
         <span className="mono text-foreground">accept</span> and{' '}
-        <span className="mono text-foreground">maxFiles</span> filter the picks (try a 5th file, or a
+        <span className="mono text-foreground">maxFiles</span> filter the picks (try a 13th file, or a
         non-image); a <span className="mono text-foreground">fileFilter</span> callback can reject
         with a reason. Pass <span className="mono text-foreground">uploadFiles</span> to POST to a
         server — omitted here, so files stay client-side as object URLs. You can also paste an image,
         or <strong className="text-foreground">drop files (and whole folders) anywhere on the box</strong>{' '}
         — dropped files go through the very same checks. Turn that off with{' '}
         <span className="mono text-foreground">fileDrop={'{false}'}</span>; dragged <em>text</em> still
-        drops into the textarea.
+        drops into the textarea. Past{' '}
+        <span className="mono text-foreground">filesShowMax</span> files (5 by default, 3 here) the
+        row keeps the first ones behind a <strong className="text-foreground">+N more</strong> pill
+        and offers <strong className="text-foreground">Clear all</strong>; expanded, it scrolls past
+        three rows — a big batch never pushes the text field out of reach.
       </Lede>
       <RichInput
         accept="image/*,.pdf"
-        maxFiles={4}
+        maxFiles={12}
+        filesShowMax={3}
         undoWindowMs={0}
-        placeholder="Attach up to 4 images or PDFs — or drop them here…"
+        placeholder="Attach up to 12 images or PDFs — or drop them here…"
         onSubmit={(p) => setLast(p.files)}
       />
     </Section>

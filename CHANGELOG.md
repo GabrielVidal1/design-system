@@ -18,6 +18,14 @@ last release → grouped bullets under Unreleased), then curate the prose.
 > Confirm without leaving the page — and a hold that knows what it landed on.
 
 ### Added
+- **`RichInput` `filesShowMax`** (0.51.0) — a big batch of attachments no
+  longer buries the text field. Past `filesShowMax` files (default 5) the
+  attachment row keeps the first ones, in the order they were added, behind a
+  dashed **+N more** pill, plus a **Clear all** pill; expanded, the chips sit
+  in a box capped at three rows that scrolls, with **Show less** under it.
+  The row folds back on its own once the batch is small again (sent, cleared).
+  `Infinity` restores the old uncapped row. `AttachmentChips` takes the same
+  cut as `showMax`, and `onClear`.
 - **`ResizableLayout` reopen button + slide** (0.50.0) — a side given
   `reopenButton` (left/right) leaves a round button floating in the center's
   top corner while it is closed, on desktop and mobile, so a collapsed drawer

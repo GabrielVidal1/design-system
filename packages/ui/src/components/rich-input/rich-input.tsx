@@ -234,6 +234,14 @@ export interface RichInputProps {
    * `tags` gives it, it never pulls a selected chip to the front.
    */
   showMax?: number;
+  /**
+   * Collapse the attachment row past this many files: the first ones (in the
+   * order they were added) stay, the rest wait behind "+N more", whose
+   * expanded box scrolls past three rows, and a "Clear all" pill appears — so
+   * a big batch never pushes the text field out of reach. `Infinity` shows
+   * every file. Default 5.
+   */
+  filesShowMax?: number;
   /** Mention trigger symbol. Default `#`. */
   mentionPrefix?: string;
 
@@ -380,6 +388,7 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
     tagLinkLabel,
     collapseWhenIdle = false,
     showMax,
+    filesShowMax = 5,
     mentionPrefix = '#',
     motion = true,
     autoTag = false,
@@ -1102,7 +1111,12 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
           />
         ) : null}
 
-        <AttachmentChips files={shownFiles} onRemove={files.remove} />
+        <AttachmentChips
+          files={shownFiles}
+          onRemove={files.remove}
+          onClear={heldView ? undefined : files.reset}
+          showMax={filesShowMax}
+        />
 
         {/* The textarea and its auto-tag mirror (the marks) share one
             positioning box. Present whether or not auto-tag is on, so the
