@@ -32,43 +32,115 @@ export function fmtBytes(n: number): string {
 }
 
 /* ── Attachments ─────────────────────────────────────────────────────────── */
+/** Chip-area height when expanded: three rows of chips (≤ 30 px, 6 px gaps)
+ * plus a sliver of the fourth, so the box reads as scrollable. */
+const ATTACH_MAX_H = 3 * 30 + 2 * 6 + 2;
+
+const ATTACH_PILL =
+  'inline-flex items-center rounded-md border border-dashed border-input px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground';
+
+/**
+ * The pending attachments above the textarea. Past `showMax` files the row
+ * shows the first `showMax` (in the order they were added) behind a "+N more"
+ * pill, so a big batch never pushes the text field out of reach; expanded, the
+ * chips sit in a box capped at three rows that scrolls, with "Show less" under
+ * it. `onClear` adds a "Clear all" pill once the row collapses.
+ */
 export function AttachmentChips({
   files,
   onRemove,
+  onClear,
+  showMax = 5,
 }: {
   files: RichFile[];
   onRemove: (id: string) => void;
+  /** Remove every file at once; offered past `showMax` files. */
+  onClear?: () => void;
+  /** Collapse past this many files. `Infinity` shows them all. Default 5. */
+  showMax?: number;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const overflow = files.length > showMax;
+  // Back to collapsed once the batch is small again (sent, cleared, removed).
+  useEffect(() => {
+    if (!overflow) setExpanded(false);
+  }, [overflow]);
   if (files.length === 0) return null;
+  const open = overflow && expanded;
+  const shown = overflow && !open ? files.slice(0, showMax) : files;
+  const hidden = files.length - shown.length;
+  const clear = overflow && onClear && (
+    <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClear}
+      className={ATTACH_PILL}
+    >
+      Clear all
+    </button>
+  );
   return (
-    <div className="flex flex-wrap gap-1.5 px-1 pb-1.5">
-      {files.map((f) => {
-        const isImage = f.contentType.startsWith('image/') && f.url;
-        return (
-          <span
-            key={f.id}
-            className="group inline-flex max-w-[13rem] items-center gap-1.5 rounded-md border border-input bg-background/60 py-1 pl-1.5 pr-1 text-xs"
+    <div className="px-1 pb-1.5">
+      <div
+        data-attachments={open ? 'expanded' : overflow ? 'collapsed' : undefined}
+        className={cn('flex flex-wrap gap-1.5', open && 'overflow-y-auto overscroll-contain')}
+        style={open ? { maxHeight: ATTACH_MAX_H } : undefined}
+      >
+        {shown.map((f) => (
+          <AttachmentChip key={f.id} file={f} onRemove={onRemove} />
+        ))}
+        {hidden > 0 && (
+          <button
+            type="button"
+            aria-expanded={false}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setExpanded(true)}
+            className={ATTACH_PILL}
           >
-            {isImage ? (
-              <img src={f.url} alt="" className="size-5 shrink-0 rounded object-cover" />
-            ) : (
-              <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            )}
-            <span className="min-w-0 truncate text-foreground">{f.name}</span>
-            <span className="shrink-0 text-[10px] text-muted-foreground">{fmtBytes(f.size)}</span>
-            <button
-              type="button"
-              aria-label={`Remove ${f.name}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onRemove(f.id)}
-              className="ml-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-3" />
-            </button>
-          </span>
-        );
-      })}
+            +{hidden} more
+          </button>
+        )}
+        {!open && clear}
+      </div>
+      {open && (
+        <div className="flex gap-1.5 pt-1.5">
+          <button
+            type="button"
+            aria-expanded
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setExpanded(false)}
+            className={ATTACH_PILL}
+          >
+            Show less
+          </button>
+          {clear}
+        </div>
+      )}
     </div>
+  );
+}
+
+function AttachmentChip({ file: f, onRemove }: { file: RichFile; onRemove: (id: string) => void }) {
+  const isImage = f.contentType.startsWith('image/') && f.url;
+  return (
+    <span className="group inline-flex max-w-[13rem] items-center gap-1.5 rounded-md border border-input bg-background/60 py-1 pl-1.5 pr-1 text-xs">
+      {isImage ? (
+        <img src={f.url} alt="" className="size-5 shrink-0 rounded object-cover" />
+      ) : (
+        <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
+      )}
+      <span className="min-w-0 truncate text-foreground">{f.name}</span>
+      <span className="shrink-0 text-[10px] text-muted-foreground">{fmtBytes(f.size)}</span>
+      <button
+        type="button"
+        aria-label={`Remove ${f.name}`}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => onRemove(f.id)}
+        className="ml-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      >
+        <X className="size-3" />
+      </button>
+    </span>
   );
 }
 
