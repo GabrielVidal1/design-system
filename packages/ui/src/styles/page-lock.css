@@ -1,0 +1,246 @@
+/*
+ * <PageLock> and <PatternPad>.
+ *
+ * Plain CSS — no Tailwind directives, no utility classes in the components —
+ * so the lock also works on a page that has no Tailwind at all (a vanilla
+ * page served by the same site). Colours read the theme tokens, with dark
+ * fallbacks for a page that defines none of them.
+ */
+
+.ds-page-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(env(safe-area-inset-top), 24px) 24px max(env(safe-area-inset-bottom), 24px);
+  /* opaque: nothing of the page shows through, not even its colours */
+  background: var(--background, #0c0a09);
+  color: var(--foreground, #fafaf9);
+  font-family: inherit;
+  visibility: visible;
+  outline: none;
+  overscroll-behavior: contain;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ds-page-lock *,
+.ds-page-lock *::before,
+.ds-page-lock *::after {
+  box-sizing: border-box;
+}
+
+.ds-page-lock[data-state='closed'] {
+  animation: ds-page-lock-out 200ms ease-in forwards;
+  pointer-events: none;
+}
+
+.ds-page-lock__body {
+  display: flex;
+  width: 100%;
+  max-width: 360px;
+  min-height: min(560px, 100%);
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  animation: ds-page-lock-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ds-page-lock__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4dvh;
+  text-align: center;
+}
+
+.ds-page-lock__icon {
+  display: inline-flex;
+  color: var(--muted-foreground, #a8a29e);
+}
+
+.ds-page-lock__icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ds-page-lock__title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.ds-page-lock__hint {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--muted-foreground, #a8a29e);
+}
+
+.ds-page-lock__hint[data-error] {
+  color: var(--destructive, #ef4444);
+}
+
+.ds-page-lock .ds-page-lock__pad {
+  width: min(78vw, 300px, 46dvh);
+}
+
+.ds-page-lock__foot {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+}
+
+.ds-page-lock__cancel {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 18px;
+  background: transparent;
+  color: var(--muted-foreground, #a8a29e);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.ds-page-lock__cancel:hover,
+.ds-page-lock__cancel:focus-visible {
+  background: var(--muted, #292524);
+  color: var(--foreground, #fafaf9);
+  outline: none;
+}
+
+/* ─── PatternPad ───────────────────────────────────────────────────────────── */
+
+.ds-pattern-pad {
+  position: relative;
+  width: min(80vw, 300px);
+  aspect-ratio: 1;
+  border-radius: 24px;
+  outline: none;
+  color: var(--foreground, #fafaf9);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.ds-pattern-pad:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring, #57534e);
+}
+
+.ds-pattern-pad__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.ds-pattern-pad[aria-disabled] .ds-pattern-pad__svg {
+  cursor: default;
+}
+
+.ds-pattern-pad[data-status='busy'][aria-disabled] .ds-pattern-pad__svg {
+  opacity: 0.55;
+  transition: opacity 160ms ease;
+}
+
+.ds-pattern-pad__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.45;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ds-pattern-pad__core {
+  fill: var(--muted-foreground, #a8a29e);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 120ms ease,
+    fill 120ms ease;
+}
+
+.ds-pattern-pad__halo {
+  fill: currentColor;
+  fill-opacity: 0.12;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ds-pattern-pad__dot[data-on] .ds-pattern-pad__core {
+  fill: currentColor;
+  transform: scale(1.35);
+}
+
+.ds-pattern-pad__dot[data-on] .ds-pattern-pad__halo {
+  transform: scale(1);
+}
+
+.ds-pattern-pad[data-status='error'] {
+  color: var(--destructive, #ef4444);
+  animation: ds-pattern-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.ds-pattern-pad__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes ds-page-lock-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes ds-page-lock-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ds-pattern-shake {
+  15%,
+  85% {
+    transform: translateX(-3px);
+  }
+  30%,
+  70% {
+    transform: translateX(6px);
+  }
+  45%,
+  55% {
+    transform: translateX(-7px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-page-lock__body,
+  .ds-pattern-pad[data-status='error'],
+  .ds-page-lock[data-state='closed'] {
+    animation: none;
+  }
+
+  .ds-pattern-pad__halo,
+  .ds-pattern-pad__core {
+    transition: none;
+  }
+}

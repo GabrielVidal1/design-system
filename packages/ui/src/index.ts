@@ -73,6 +73,14 @@ export { Popover } from './components/popover';
 export type { PopoverProps, PopoverSide, PopoverAlign } from './components/popover';
 export { PopConfirm } from './components/pop-confirm';
 export type { PopConfirmProps } from './components/pop-confirm';
+export { DOT_COUNT, PageLock, PatternPad, extendPattern, isValidPattern, pageLock, samePattern } from './components/page-lock';
+export type {
+  PageLockProps,
+  PageLockVerdict,
+  PatternPadHandle,
+  PatternPadProps,
+  PatternPadStatus,
+} from './components/page-lock';
 export { Menu, ContextMenu } from './components/menu';
 export type { MenuProps, ContextMenuProps, MenuEntry, MenuItem, MenuSeparatorEntry } from './components/menu';
 export { ThemeProvider, ThemeToggle, resolveTheme, setTheme, toggleTheme, useTheme } from './components/theme';

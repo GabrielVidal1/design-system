@@ -320,6 +320,14 @@ body::before {
 
 /* dash — dashes marching along a ray */
 @keyframes a-dash { to { stroke-dashoffset: -18; } }
+
+/* trace — a stroke draws itself along its path (pathLength=1), holds, resets */
+@keyframes a-trace {
+  0%, 10%  { stroke-dashoffset: 1; }
+  55%, 88% { stroke-dashoffset: 0; }
+  100%     { stroke-dashoffset: 1; }
+}
+.a-trace { stroke-dasharray: 1; animation: a-trace var(--dur, 3.6s) var(--ease-io) infinite; }
 .a-dash { animation: a-dash 1.9s var(--ease-io) infinite; }
 
 /* joy — the knob rolls around its gate */

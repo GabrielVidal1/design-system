@@ -65,6 +65,9 @@ import {
   Tooltip,
   Popover,
   PopConfirm,
+  PageLock,
+  PatternPad,
+  pageLock,
   Menu,
   ContextMenu,
   type MenuEntry,
@@ -175,6 +178,8 @@ import {
   TooltipIcon,
   PopoverIcon,
   PopConfirmIcon,
+  PageLockIcon,
+  PatternPadIcon,
   Nav2DIcon,
   PhonePreviewIcon,
   PhoneKeyboardIcon,
@@ -316,6 +321,8 @@ const GROUP_OF: Record<string, Group> = {
   tooltip: 'Feedback',
   popover: 'Feedback',
   'pop-confirm': 'Feedback',
+  'page-lock': 'Layout',
+  'pattern-pad': 'Inputs',
   'phone-preview': 'Layout',
   'phone-keyboard': 'Inputs',
   'iframe-preview': 'Layout',
@@ -401,6 +408,8 @@ const SOURCE_FILE: Record<string, string> = {
   tooltip: 'tooltip.tsx',
   popover: 'popover.tsx',
   'pop-confirm': 'pop-confirm.tsx',
+  'page-lock': 'page-lock.tsx',
+  'pattern-pad': 'pattern-pad.tsx',
   spinner: 'spinner.tsx',
   skeleton: 'skeleton.tsx',
   'empty-state': 'empty-state.tsx',
@@ -1537,6 +1546,56 @@ if (await confirm({ title: 'Delete note?', destructive: true })) remove()
 >
   <ShareLinks />
 </Popover>`,
+  },
+  {
+    id: 'page-lock',
+    name: 'PageLock',
+    sig: 'verify · hasPattern · onSetPattern · pageLock.lock() / .change()',
+    tag: 'overlay',
+    Icon: PageLockIcon,
+    Demo: PageLockDemo,
+    code: `// a privacy screen for the whole site: comes down on every load and
+// the instant the tab loses focus (painted synchronously, so the app
+// switcher's thumbnail is already the lock). The page behind is inert,
+// its shortcuts swallowed, its media paused.
+const [has, setHas] = useState<boolean>()        // undefined: covered, no pad yet
+useEffect(() => { api.lock().then((s) => setHas(s.set)) }, [])
+
+<PageLock
+  title="af"
+  hasPattern={has}                               // false → first lock = setup, drawn twice
+  verify={async (p) => {                         // check it server-side
+    const r = await api.lockVerify(p)
+    return { ok: r.ok, retryInMs: r.retry_in }   // the server's wait wins
+  }}
+  onSetPattern={(p, current) => api.lockSet(p, current)}
+/>
+
+// 5 wrong tries → 30 s (maxTries · lockoutMs), at least 4 dots (minDots)
+// from a menu row:
+pageLock.change()   // current pattern, then the new one twice
+pageLock.lock()     // cover the page now
+
+// plain CSS (page-lock.css), tokens with dark fallbacks: it also runs
+// on a page with no Tailwind — mount it from a <script> there.`,
+  },
+  {
+    id: 'pattern-pad',
+    name: 'PatternPad',
+    sig: 'onComplete · status · showLine · vibrate',
+    tag: 'input',
+    Icon: PatternPadIcon,
+    Demo: PatternPadDemo,
+    code: `// the Android unlock pattern as an input: a finger, a pen or a mouse
+// draws (pointer capture), the keys 1–9 too (Backspace, Enter, Escape)
+<PatternPad
+  onComplete={(dots) => check(dots)}   // [0, 1, 2, 5] — 0 top-left … 8 bottom-right
+  status={status}                      // idle | busy | error (red + shake) | success
+/>
+
+// a stroke over a free dot picks it up (0 → 2 takes 1), never twice:
+extendPattern([0], 2)        // [0, 1, 2]
+isValidPattern(dots, 4)      // the server-side check, mirrored`,
   },
   {
     id: 'pop-confirm',
@@ -5826,6 +5885,75 @@ function PopoverDemo() {
           </div>
         </Popover>
       </DemoRow>
+    </div>
+  );
+}
+
+function PatternPadDemo() {
+  const [status, setStatus] = useState<'idle' | 'error' | 'success'>('idle');
+  const [last, setLast] = useState<number[] | null>(null);
+  // The demo's answer: an L down the left side and along the bottom.
+  const L = [0, 3, 6, 7, 8];
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <p className="text-sm text-muted-foreground">
+        Draw an <b>L</b> (down the left, along the bottom) — or type <code>1 4 7 8 9</code> then Enter.
+      </p>
+      <PatternPad
+        status={status}
+        onComplete={(p) => {
+          setLast(p);
+          const ok = p.join() === L.join();
+          setStatus(ok ? 'success' : 'error');
+          setTimeout(() => setStatus('idle'), ok ? 1200 : 900);
+        }}
+      />
+      <p className="h-5 text-sm tabular-nums text-muted-foreground">
+        {last ? `[${last.join(', ')}] — ${status === 'success' ? 'right' : status === 'error' ? 'wrong' : ''}` : ''}
+      </p>
+    </div>
+  );
+}
+
+function PageLockDemo() {
+  // A pattern kept in memory, as a server would keep it.
+  const saved = useRef<number[] | null>(null);
+  const [has, setHas] = useState(false);
+  const [onBlur, setOnBlur] = useState(false);
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        The real thing, over this whole page. The first lock asks you to choose a pattern (twice);
+        then it asks for it. Turn on "lock when the tab loses focus" and switch tabs to see the
+        lock that's already there when you come back.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={() => pageLock.lock()}>
+          Lock this page
+        </Button>
+        <Button size="sm" variant="outline" disabled={!has} onClick={() => pageLock.change()}>
+          Change pattern
+        </Button>
+        <label className="ml-1 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={onBlur} onChange={(e) => setOnBlur(e.target.checked)} />
+          lock when the tab loses focus
+        </label>
+      </div>
+      <PageLock
+        title="ui.gabvdl.xyz"
+        storageKey="docs-demo"
+        lockOnLoad={false}
+        lockOnBlur={onBlur}
+        hasPattern={has}
+        verify={async (p) => {
+          await new Promise((r) => setTimeout(r, 200));
+          return saved.current?.join() === p.join();
+        }}
+        onSetPattern={(p) => {
+          saved.current = p;
+          setHas(true);
+        }}
+      />
     </div>
   );
 }

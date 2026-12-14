@@ -18,6 +18,19 @@ last release → grouped bullets under Unreleased), then curate the prose.
 > Confirm without leaving the page — and a hold that knows what it landed on.
 
 ### Added
+- **`PageLock` + `PatternPad`** (0.52.0) — a full-screen privacy lock with
+  an Android-style 9-dot pattern. It comes down on every load and the instant
+  the tab loses focus (painted synchronously, so the app switcher's thumbnail
+  is already the lock); the page behind is inert, its shortcuts swallowed, its
+  media paused. Storage-agnostic: `verify` checks a pattern (server-side,
+  usually), `onSetPattern` saves one; `hasPattern={false}` makes the first lock
+  the setup (at least 4 dots, drawn twice) and `pageLock.change()` re-keys it.
+  5 wrong tries → a 30 s wait, and a verdict's `retryInMs` wins over the local
+  count. Same-tab navigation from an unlocked page carries the unlock over; a
+  reload doesn't. `PatternPad` is the input on its own: finger, pen, mouse or
+  the keys 1–9, a stroke over a free dot picks it up, a buzz per dot. Plain CSS
+  in the new `page-lock.css` entry (tokens with dark fallbacks), so a page with
+  no Tailwind can carry the lock too.
 - **`RichInput` `filesShowMax`** (0.51.0) — a big batch of attachments no
   longer buries the text field. Past `filesShowMax` files (default 5) the
   attachment row keeps the first ones, in the order they were added, behind a
