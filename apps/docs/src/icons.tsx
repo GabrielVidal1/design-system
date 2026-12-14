@@ -2067,3 +2067,44 @@ export function AudioPlayerIcon() {
     </Svg>
   );
 }
+
+/** PatternPad — a 3×3 grid of dots; a stroke traces 1 → 2 → 3 → 6 → 9 and the
+ * dots it reaches light up. */
+export function PatternPadIcon() {
+  const xs = [80, 110, 140];
+  const ys = [25, 65, 105];
+  const path = 'M80 25 L110 25 L140 25 L140 65 L140 105';
+  return (
+    <Svg>
+      <path d={path} pathLength={1} className="a-trace" stroke={CY} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" opacity="0.55" style={v({ '--dur': '3.6s' })} />
+      {ys.map((y) =>
+        xs.map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="5" fill={DIM} />),
+      )}
+      {[[80, 25], [110, 25], [140, 25], [140, 65], [140, 105]].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="7" fill={CY} className="a-fade" style={v({ '--dur': '3.6s', animationDelay: `${i * 0.25}s` })} />
+      ))}
+    </Svg>
+  );
+}
+
+/** PageLock — a page of content; an opaque cover drops over it with a padlock
+ * and the dots, a stroke unlocks it, the cover lifts. */
+export function PageLockIcon() {
+  const xs = [96, 110, 124];
+  const ys = [62, 78, 94];
+  return (
+    <Svg>
+      <rect x="60" y="10" width="100" height="110" rx="10" stroke={DIM} strokeWidth="2" />
+      <rect x="72" y="24" width="76" height="34" rx="5" fill={DIM} opacity="0.35" />
+      <rect x="72" y="66" width="60" height="6" rx="3" fill={DIM} opacity="0.5" />
+      <rect x="72" y="78" width="44" height="6" rx="3" fill={DIM} opacity="0.5" />
+      <g className="a-fade" style={v({ '--dur': '4.2s' })}>
+        <rect x="60" y="10" width="100" height="110" rx="10" fill={PAPER} stroke={CY} strokeWidth="2.5" />
+        <rect x="104" y="30" width="12" height="9" rx="2" stroke={CY} strokeWidth="2" />
+        <path d="M106.5 30 v-3 a3.5 3.5 0 0 1 7 0 v3" stroke={CY} strokeWidth="2" />
+        <path d="M96 62 L110 62 L124 62 L124 78 L124 94" pathLength={1} className="a-trace" stroke={CY} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.55" style={v({ '--dur': '4.2s' })} />
+        {ys.map((y) => xs.map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="3" fill={CY} />))}
+      </g>
+    </Svg>
+  );
+}

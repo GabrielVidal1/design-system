@@ -58,6 +58,7 @@ const SUMMARY_SOURCE = {
   'viewable-image': { dir: 'image-viewer', sym: 'ViewableImage' },
   'progressive-image': { dir: 'image-viewer', sym: 'ProgressiveImage' },
   'nav-2d': { sym: 'Nav2DProvider' },
+  'pattern-pad': { dir: 'page-lock', sym: 'PatternPad' },
   toast: { sym: 'ToastProvider' },
   'progressive-timeline': { sym: 'ProgressiveTimelineSlot' },
   theme: { sym: 'ThemeToggle' },
